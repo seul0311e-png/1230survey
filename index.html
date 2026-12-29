@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<script>
+/* ============================================================
+   ★ 선생님이 고치실 곳은 여기입니다 ★
+   Apps Script에서 배포하고 받은 웹 앱 주소(https://script.google.com/.../exec)를
+   ENDPOINT 의 따옴표 안에 붙여 넣으세요.
+   비워 두면 "데모 모드"로 열리고, 제출해도 시트에 저장되지 않습니다.
+   ============================================================ */
+const CONFIG = {
+  ENDPOINT: '',
+  TITLE: '학교 축제 만족도 설문'
+};
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f1838">
+<title>학교 축제 만족도 설문</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root {
+  --night: #0f1838;
+  --card: #1a2650;
+  --option: #24326a;
+  --line: #5667a8;
+  --text: #f6f3e8;
+  --soft: #c3cbea;
+  --light: #ffd35c;
+  --ink: #1b1a2e;
+  --alert: #ffab9f;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { scroll-behavior: smooth; scroll-padding-top: 110px; }
+body {
+  margin: 0;
+  background: var(--night);
+  color: var(--text);
+  font-family: 'Pretendard Variable', Pretendard, -apple-system, 'Malgun Gothic', sans-serif;
+  font-size: 18px;
+  line-height: 1.6;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+button, input, textarea { font: inherit; color: inherit; }
+.wrap { width: 100%; max-width: 620px; margin: 0 auto; padding: 0 18px; }
+
+/* 위쪽에 붙어 있는 전구 줄과 진행 막대 */
+.top { position: sticky; top: 0; z-index: 5; background: var(--night); padding: 4px 0 12px; }
+.bulbs { display: block; width: 100%; height: 44px; }
+.bulbs path { fill: none; stroke: var(--line); stroke-width: 2; }
+.bulbs circle { fill: #34437c; transition: fill .3s, filter .3s; }
+.bulbs circle.on { fill: var(--light); filter: drop-shadow(0 0 6px var(--light)); }
+.track { height: 8px; border-radius: 8px; background: var(--option); overflow: hidden; }
+.fill { height: 100%; border-radius: 8px; background: var(--light); transform: scaleX(0); transform-origin: left; transition: transform .35s ease-out; }
+.status { margin: 6px 0 0; font-size: 15px; color: var(--soft); }
+
+header { padding: 26px 0 30px; }
+.demo { display: inline-block; margin: 0 0 14px; padding: 5px 12px; border: 2px dashed var(--light); border-radius: 8px; color: var(--light); font-size: 15px; font-weight: 700; }
+h1 { margin: 0 0 12px; font-size: clamp(31px, 9vw, 44px); line-height: 1.22; font-weight: 800; letter-spacing: -.025em; text-wrap: balance; }
+header p { margin: 0 0 12px; }
+.anon { color: var(--soft); }
+.anon strong { color: var(--light); }
+
+/* 문항 */
+fieldset { min-width: 0; margin: 0 0 18px; padding: 24px 18px; border: 2px solid transparent; border-radius: 18px; background: var(--card); }
+.reveal { opacity: 0; transform: translateY(18px); transition: opacity .4s ease-out, transform .4s ease-out; }
+.reveal.in { opacity: 1; transform: none; }
+fieldset.bad { border-color: var(--alert); }
+legend { float: left; width: 100%; padding: 0; margin: 0 0 6px; font-size: 21px; line-height: 1.42; font-weight: 700; }
+legend + * { clear: both; }
+.hint { margin: 0 0 16px; font-size: 16px; color: var(--soft); }
+.options { display: grid; gap: 10px; }
+.opt { position: relative; display: flex; align-items: center; min-height: 56px; padding: 12px 16px; border: 2px solid var(--line); border-radius: 14px; background: var(--option); cursor: pointer; transition: transform .18s ease-out, background-color .18s, color .18s, box-shadow .18s; }
+.opt input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.opt:has(input:checked) { background: var(--light); border-color: var(--light); color: var(--ink); font-weight: 700; transform: scale(1.02); box-shadow: 0 0 20px rgb(255 211 92 / .35); }
+.opt:has(input:focus-visible), button:focus-visible, textarea:focus-visible, .etc:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.scale { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.scale .opt { justify-content: center; min-height: 62px; padding: 4px; font-size: 22px; font-weight: 700; }
+.scale .opt:has(input:checked) { transform: scale(1.07); }
+.ends { display: flex; justify-content: space-between; margin-top: 10px; font-size: 16px; color: var(--soft); }
+.etc, textarea { width: 100%; padding: 14px 16px; border: 2px solid var(--line); border-radius: 14px; background: var(--night); }
+.etc { margin-top: 12px; min-height: 56px; }
+textarea { display: block; min-height: 120px; resize: vertical; }
+::placeholder { color: #a5afd6; opacity: 1; }
+.error { margin: 12px 0 0; color: var(--alert); font-weight: 600; font-size: 16px; }
+
+.send { width: 100%; min-height: 64px; margin-top: 8px; border: 0; border-radius: 16px; background: var(--light); color: var(--ink); font-size: 21px; font-weight: 800; cursor: pointer; transition: transform .15s; }
+.send:active { transform: scale(.98); }
+.send:disabled { opacity: .6; cursor: default; }
+form { padding-bottom: 56px; }
+
+.done { min-height: 80vh; min-height: 80svh; display: flex; flex-direction: column; justify-content: center; }
+.done h2 { margin: 0 0 12px; font-size: clamp(30px, 8.5vw, 42px); line-height: 1.25; font-weight: 800; letter-spacing: -.02em; outline: none; }
+.done p { margin: 0 0 14px; }
+#sky { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+  .reveal { opacity: 1; transform: none; }
+  .opt:has(input:checked), .scale .opt:has(input:checked) { transform: none; }
+}
+</style>
+</head>
+<body>
+<noscript><p class="wrap">이 설문은 자바스크립트를 켜야 열립니다.</p></noscript>
+
+<main class="wrap">
+  <div id="survey">
+    <header>
+      <p class="demo" id="demo" hidden>데모 모드: 제출해도 저장되지 않아요</p>
+      <h1 id="title"></h1>
+      <p>축제는 즐거웠나요? 여러분의 의견으로 다음 축제를 더 좋게 만들게요. 2~3분이면 끝나요.</p>
+      <p class="anon"><strong>익명 설문이에요.</strong> 반, 번호, 이름을 묻지 않으니 솔직하게 답해 주세요.</p>
+    </header>
+
+    <div class="top">
+      <svg class="bulbs" id="bulbs" viewBox="0 0 580 44" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg>
+      <div class="track" aria-hidden="true"><div class="fill" id="fill"></div></div>
+      <p class="status" id="status"></p>
+    </div>
+
+    <form id="form" novalidate>
+      <div id="questions"></div>
+      <button class="send" id="send" type="submit">제출하기</button>
+      <p class="error" id="sendError" role="alert" hidden></p>
+    </form>
+  </div>
+
+  <section class="done" id="done" hidden>
+    <h2 id="doneTitle" tabindex="-1">고마워요!<br>의견을 잘 받았어요</h2>
+    <p id="doneText">남겨 준 이야기는 다음 축제를 준비할 때 꼭 살펴볼게요. 이제 창을 닫아도 돼요.</p>
+  </section>
+</main>
+
+<script>
+/* 문항 목록: 보기 글자를 바꾸면 Code.gs의 보기 글자도 똑같이 바꿔야 합니다. */
+const ETC = '기타';
+const NONE = '아쉬운 점 없음';
+const QUESTIONS = [
+  { id: 'q1', type: 'one', required: true, text: '이번 축제에 주로 어떻게 참여했나요?',
+    options: ['공연·무대', '부스 운영', '전시·작품 출품', '진행·준비 도우미', '관람·체험', ETC] },
+  { id: 'q2', type: 'scale', required: true, text: '이번 축제에 만족한다.' },
+  { id: 'q3', type: 'scale', required: true, text: '프로그램(공연·부스·전시)이 다양하고 재미있었다.' },
+  { id: 'q4', type: 'scale', required: true, text: '안내와 진행이 원활했다.' },
+  { id: 'q5', type: 'many', required: true, max: 2, text: '아쉬웠던 점은?',
+    options: ['프로그램 종류 부족', '시간 부족', '긴 대기 줄', '장소가 좁거나 붐빔', '안내 부족', '음향·시설 불편', NONE, ETC] },
+  { id: 'q6', type: 'text', text: '가장 기억에 남는 순간은?' },
+  { id: 'q7', type: 'text', text: '다음 축제에 바라는 점은?' }
+];
+
+const $ = id => document.getElementById(id);
+const endpoint = CONFIG.ENDPOINT.trim();
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const form = $('form');
+// 같은 응답을 다시 보내도 시트에 두 줄이 생기지 않게 하는 임시 번호 (시트에는 저장하지 않음)
+const submissionId = Date.now().toString(36) + Math.random().toString(36).slice(2);
+let sending = false;
+
+function el(tag, props, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+}
+
+/* ---------- 화면 만들기 ---------- */
+document.title = CONFIG.TITLE;
+$('title').textContent = CONFIG.TITLE;
+$('demo').hidden = endpoint !== '';
+
+function choice(q, value, type) {
+  return el('label', { className: 'opt' },
+    el('input', { type, name: q.id, value }),
+    el('span', { textContent: value === ETC ? '기타(직접 쓰기)' : value }));
+}
+
+QUESTIONS.forEach((q, i) => {
+  const box = el('fieldset', { id: 'box-' + q.id, className: 'reveal' });
+  box.append(el('legend', { textContent: (i + 1) + '. ' + q.text }));
+  const hints = { one: '하나만 골라 주세요. (필수)', scale: '1~5점 중에서 골라 주세요. (필수)',
+    many: '최대 ' + q.max + '개까지 고를 수 있어요. (필수)', text: '쓰고 싶은 만큼만 써도 돼요. (선택) 이름이나 연락처는 쓰지 마세요.' };
+  box.append(el('p', { className: 'hint', id: q.id + '-hint', textContent: hints[q.type] }));
+
+  if (q.type === 'scale') {
+    const row = el('div', { className: 'scale' });
+    for (let n = 1; n <= 5; n++) {
+      const item = choice(q, String(n), 'radio');
+      const extra = n === 1 ? ' 전혀 아니다' : n === 5 ? ' 매우 그렇다' : '';
+      item.firstChild.setAttribute('aria-label', n + '점' + extra);
+      row.append(item);
+    }
+    box.append(row, el('div', { className: 'ends' },
+      el('span', { textContent: '1 전혀 아니다' }), el('span', { textContent: '5 매우 그렇다' })));
+  } else if (q.type === 'text') {
+    const area = el('textarea', { name: q.id, maxLength: 500 });
+    area.setAttribute('aria-label', q.text);
+    area.setAttribute('aria-describedby', q.id + '-hint');
+    box.append(area);
+  } else {
+    const list = el('div', { className: 'options' });
+    q.options.forEach(o => list.append(choice(q, o, q.type === 'one' ? 'radio' : 'checkbox')));
+    const etc = el('input', { type: 'text', className: 'etc', name: q.id + 'Etc', maxLength: 100, placeholder: '어떤 내용인지 적어 주세요', hidden: true });
+    etc.setAttribute('aria-label', '기타 내용 직접 쓰기');
+    box.append(list, etc);
+  }
+  const error = el('p', { className: 'error', id: q.id + '-error', hidden: true });
+  error.setAttribute('role', 'alert');
+  box.append(error);
+  $('questions').append(box);
+});
+
+// 문항 수만큼 전구 달기
+(function drawBulbs() {
+  const ns = 'http://www.w3.org/2000/svg';
+  const make = (tag, attrs) => {
+    const n = document.createElementNS(ns, tag);
+    for (const k in attrs) n.setAttribute(k, attrs[k]);
+    $('bulbs').append(n);
+  };
+  make('path', { d: 'M0 4 Q290 38 580 4' });
+  QUESTIONS.forEach((q, i) => {
+    const t = (i + .5) / QUESTIONS.length;
+    make('circle', { cx: 580 * t, cy: 4 + 68 * t * (1 - t) + 9, r: 8 });
+  });
+})();
+
+/* ---------- 답 읽기 ---------- */
+function picked(id) {
+  return [...form.querySelectorAll('input[name="' + id + '"]:checked')].map(x => x.value);
+}
+function written(name) { return form.elements[name].value.trim(); }
+function answered(q) {
+  return q.type === 'text' ? written(q.id) !== '' : picked(q.id).length > 0;
+}
+function problem(q) {
+  if (q.required && !answered(q)) return '이 문항에 답해 주세요.';
+  if (q.options && picked(q.id).includes(ETC) && !written(q.id + 'Etc')) return '기타 내용을 적어 주세요.';
+  return '';
+}
+function showError(q, message) {
+  const p = $(q.id + '-error');
+  p.textContent = message;
+  p.hidden = !message;
+  $('box-' + q.id).classList.toggle('bad', !!message);
+}
+
+function updateProgress() {
+  const flags = QUESTIONS.map(answered);
+  const count = flags.filter(Boolean).length;
+  $('fill').style.transform = 'scaleX(' + count / QUESTIONS.length + ')';
+  $('bulbs').querySelectorAll('circle').forEach((c, i) => c.classList.toggle('on', flags[i]));
+  const ready = QUESTIONS.every(q => !problem(q));
+  $('status').textContent = QUESTIONS.length + '개 중 ' + count + '개 답했어요' + (ready ? '. 이제 제출할 수 있어요!' : '');
+}
+
+form.addEventListener('change', e => {
+  const q = QUESTIONS.find(x => x.id === e.target.name);
+  if (!q || !q.options) return;
+  let message = '';
+  if (q.type === 'many' && e.target.checked) {
+    form.querySelectorAll('input[name="' + q.id + '"]').forEach(x => {
+      // '아쉬운 점 없음'은 다른 보기와 함께 고를 수 없음
+      if (x !== e.target && (e.target.value === NONE || x.value === NONE)) x.checked = false;
+    });
+    if (picked(q.id).length > q.max) {
+      e.target.checked = false;
+      message = '최대 ' + q.max + '개까지만 고를 수 있어요. 바꾸려면 고른 것을 한 번 더 눌러 빼 주세요.';
+    }
+  }
+  form.elements[q.id + 'Etc'].hidden = !picked(q.id).includes(ETC);
+  showError(q, message);
+  updateProgress();
+});
+form.addEventListener('input', e => {
+  const q = QUESTIONS.find(x => e.target.name === x.id || e.target.name === x.id + 'Etc');
+  if (q && (!q.options || e.target.classList.contains('etc')) && !problem(q)) showError(q, '');
+  updateProgress();
+});
+
+/* ---------- 제출 ---------- */
+form.addEventListener('submit', async e => {
+  e.preventDefault();
+  if (sending) return;
+  $('sendError').hidden = true;
+
+  const wrong = QUESTIONS.filter(q => { const m = problem(q); showError(q, m); return m; });
+  if (wrong.length) {
+    const box = $('box-' + wrong[0].id);
+    const etc = box.querySelector('.etc:not([hidden])');
+    (etc || box.querySelector('input')).focus({ preventScroll: true });
+    box.scrollIntoView({ block: 'start' });
+    return;
+  }
+
+  const etcOf = id => picked(id).includes(ETC) ? written(id + 'Etc') : '';
+  const data = {
+    id: submissionId,
+    q1: picked('q1')[0], q1Etc: etcOf('q1'),
+    q2: Number(picked('q2')[0]), q3: Number(picked('q3')[0]), q4: Number(picked('q4')[0]),
+    q5: picked('q5'), q5Etc: etcOf('q5'),
+    q6: written('q6'), q7: written('q7')
+  };
+
+  sending = true;
+  $('send').disabled = true;
+  $('send').textContent = '보내는 중이에요…';
+  try {
+    if (endpoint) await sendToSheet(data);
+    finish();
+  } catch (err) {
+    console.error(err);
+    $('sendError').textContent = '아직 제출되지 않았을 수 있어요. 인터넷 연결을 확인하고 다시 눌러 주세요. 쓴 내용은 그대로 있어요.';
+    $('sendError').hidden = false;
+    $('send').disabled = false;
+    $('send').textContent = '다시 제출하기';
+    sending = false;
+  }
+});
+
+async function sendToSheet(data) {
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), 45000);
+  try {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(data),
+      signal: stop.signal
+    });
+    const result = await res.json();
+    if (!result.ok) throw new Error(result.error || '저장 실패');
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function finish() {
+  $('survey').hidden = true;
+  $('done').hidden = false;
+  if (!endpoint) {
+    $('doneTitle').textContent = '데모 제출이 끝났어요';
+    $('doneText').textContent = '지금은 데모 모드라 시트에 저장되지 않았어요. ENDPOINT에 웹 앱 주소를 넣으면 실제로 저장돼요.';
+  }
+  window.scrollTo({ top: 0, behavior: 'instant' });
+  $('doneTitle').focus({ preventScroll: true });
+  if (!calm.matches) fireworks();
+}
+
+/* ---------- 불꽃놀이 (약 3초) ---------- */
+function fireworks() {
+  const canvas = el('canvas', { id: 'sky' });
+  canvas.setAttribute('aria-hidden', 'true');
+  document.body.append(canvas);
+  const ctx = canvas.getContext('2d');
+  const ratio = Math.min(devicePixelRatio || 1, 2);
+  const w = innerWidth, h = innerHeight;
+  canvas.width = w * ratio; canvas.height = h * ratio;
+  ctx.scale(ratio, ratio);
+  const colors = ['#ffd35c', '#ff8f7a', '#8fe3cf', '#f6f3e8'];
+  const bursts = [[.5, .22, 0], [.2, .32, 350], [.8, .28, 700], [.38, .16, 1100], [.68, .36, 1450]];
+  const sparks = bursts.flatMap(([x, y, delay], b) => Array.from({ length: 44 }, (_, i) => {
+    const angle = i / 44 * Math.PI * 2, speed = 60 + Math.random() * 110;
+    return { x: x * w, y: y * h, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, delay, color: colors[(b + i % 2) % 4] };
+  }));
+  const start = performance.now(), life = 1500;
+  (function frame(now) {
+    ctx.clearRect(0, 0, w, h);
+    for (const s of sparks) {
+      const age = now - start - s.delay;
+      if (age < 0 || age > life) continue;
+      const t = age / 1000, spread = (1 - Math.exp(-2.4 * t)) / 1.4;
+      ctx.globalAlpha = 1 - age / life;
+      ctx.fillStyle = s.color;
+      ctx.beginPath();
+      ctx.arc(s.x + s.vx * spread, s.y + s.vy * spread + 35 * t * t, 2.6, 0, 7);
+      ctx.fill();
+    }
+    if (now - start < 3000) requestAnimationFrame(frame); else canvas.remove();
+  })(start);
+}
+
+/* ---------- 문항이 부드럽게 나타나기 ---------- */
+if ('IntersectionObserver' in window) {
+  const watcher = new IntersectionObserver(items => items.forEach(x => {
+    if (x.isIntersecting) { x.target.classList.add('in'); watcher.unobserve(x.target); }
+  }), { rootMargin: '0px 0px -30px' });
+  document.querySelectorAll('.reveal').forEach(x => watcher.observe(x));
+} else {
+  document.querySelectorAll('.reveal').forEach(x => x.classList.add('in'));
+}
+updateProgress();
+</script>
+</body>
+</html>
